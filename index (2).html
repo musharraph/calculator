@@ -1,0 +1,675 @@
+<script type="text/javascript">
+        var gk_isXlsx = false;
+        var gk_xlsxFileLookup = {};
+        var gk_fileData = {};
+        function filledCell(cell) {
+          return cell !== '' && cell != null;
+        }
+        function loadFileData(filename) {
+        if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
+            try {
+                var workbook = XLSX.read(gk_fileData[filename], { type: 'base64' });
+                var firstSheetName = workbook.SheetNames[0];
+                var worksheet = workbook.Sheets[firstSheetName];
+
+                // Convert sheet to JSON to filter blank rows
+                var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false, defval: '' });
+                // Filter out blank rows (rows where all cells are empty, null, or undefined)
+                var filteredData = jsonData.filter(row => row.some(filledCell));
+
+                // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
+                var headerRowIndex = filteredData.findIndex((row, index) =>
+                  row.filter(filledCell).length >= filteredData[index + 1]?.filter(filledCell).length
+                );
+                // Fallback
+                if (headerRowIndex === -1 || headerRowIndex > 25) {
+                  headerRowIndex = 0;
+                }
+
+                // Convert filtered JSON back to CSV
+                var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
+                csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
+                return csv;
+            } catch (e) {
+                console.error(e);
+                return "";
+            }
+        }
+        return gk_fileData[filename] || "";
+        }
+        </script><!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Futuristic Quantum Calculator</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Google Fonts for Futuristic Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        /* Global Styles */
+        body {
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: 'Orbitron', sans-serif;
+            color: #ffffff;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Particle Background for Futuristic Effect */
+        #particles {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .calculator {
+            background: rgba(10, 10, 30, 0.8);
+            border-radius: 20px;
+            box-shadow: 0 0 50px rgba(0, 255, 255, 0.3), inset 0 0 20px rgba(0, 255, 255, 0.1);
+            padding: 30px;
+            width: 100%;
+            max-width: 500px;
+            z-index: 2;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(0, 255, 255, 0.2);
+        }
+
+        .display-wrapper {
+            position: relative;
+            margin-bottom: 20px;
+        }
+
+        .display {
+            background: rgba(0, 0, 0, 0.7);
+            color: #00ffff;
+            font-size: 2.5rem;
+            padding: 20px;
+            border-radius: 15px;
+            text-align: right;
+            height: 100px;
+            overflow-x: auto;
+            box-shadow: inset 0 0 10px rgba(0, 255, 255, 0.2);
+            border: 1px solid rgba(0, 255, 255, 0.1);
+        }
+
+        .history {
+            font-size: 1rem;
+            color: #aaaaaa;
+            text-align: right;
+            margin-bottom: 5px;
+            max-height: 100px;
+            overflow-y: auto;
+        }
+
+        .btn-calculator {
+            font-size: 1.5rem;
+            height: 60px;
+            border-radius: 10px;
+            transition: all 0.3s ease;
+            border: none;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn-calculator::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.2) 0%, transparent 70%);
+            transform: scale(0);
+            transition: transform 0.5s ease;
+        }
+
+        .btn-calculator:active::before {
+            transform: scale(1);
+        }
+
+        .btn-operator {
+            background: linear-gradient(45deg, #ff00ff, #00ffff);
+            color: #000000;
+        }
+
+        .btn-number {
+            background: linear-gradient(45deg, #1a1a40, #303070);
+            color: #ffffff;
+        }
+
+        .btn-function {
+            background: linear-gradient(45deg, #00ff00, #ffff00);
+            color: #000000;
+        }
+
+        .btn-equal {
+            background: linear-gradient(45deg, #ff4500, #ff1493);
+            color: #ffffff;
+        }
+
+        .btn-clear {
+            background: linear-gradient(45deg, #ff0000, #8b0000);
+            color: #ffffff;
+        }
+
+        .btn-memory {
+            background: linear-gradient(45deg, #4b0082, #9370db);
+            color: #ffffff;
+        }
+
+        .btn-mode {
+            background: linear-gradient(45deg, #ffd700, #ffa500);
+            color: #000000;
+        }
+
+        .btn-calculator:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 5px 15px rgba(0, 255, 255, 0.4);
+        }
+
+        .glow {
+            animation: glow 1.5s infinite alternate;
+        }
+
+        @keyframes glow {
+            from {
+                text-shadow: 0 0 5px #00ffff, 0 0 10px #00ffff;
+            }
+            to {
+                text-shadow: 0 0 10px #00ffff, 0 0 20px #00ffff, 0 0 30px #00ffff;
+            }
+        }
+
+        /* Mode-specific styles */
+        .scientific-mode .basic-only {
+            display: none;
+        }
+
+        .basic-mode .scientific-only {
+            display: none;
+        }
+
+        /* Responsive Design */
+        @media (max-width: 576px) {
+            .calculator {
+                padding: 20px;
+                max-width: 100%;
+            }
+
+            .display {
+                font-size: 2rem;
+                height: 80px;
+            }
+
+            .btn-calculator {
+                font-size: 1.2rem;
+                height: 50px;
+            }
+        }
+
+        /* Scrollbar Styles */
+        .display::-webkit-scrollbar,
+        .history::-webkit-scrollbar {
+            height: 5px;
+            width: 5px;
+        }
+
+        .display::-webkit-scrollbar-thumb,
+        .history::-webkit-scrollbar-thumb {
+            background: #00ffff;
+            border-radius: 10px;
+        }
+
+        .display::-webkit-scrollbar-track,
+        .history::-webkit-scrollbar-track {
+            background: rgba(0,0,0,0.5);
+        }
+    </style>
+</head>
+<body>
+    <canvas id="particles"></canvas>
+    <div class="calculator" id="calculator">
+        <div class="display-wrapper">
+            <div class="history" id="history"></div>
+            <div class="display glow" id="display">0</div>
+        </div>
+        <div class="row g-2" id="button-grid">
+            <!-- Mode Switcher -->
+            <div class="col-6">
+                <button class="btn btn-mode btn-calculator w-100" onclick="switchMode('basic')">Basic</button>
+            </div>
+            <div class="col-6">
+                <button class="btn btn-mode btn-calculator w-100" onclick="switchMode('scientific')">Scientific</button>
+            </div>
+
+            <!-- Clear and Memory -->
+            <div class="col-3">
+                <button class="btn btn-clear btn-calculator w-100" onclick="clearDisplay()">C</button>
+            </div>
+            <div class="col-3">
+                <button class="btn btn-memory btn-calculator w-100" onclick="memoryClear()">MC</button>
+            </div>
+            <div class="col-3">
+                <button class="btn btn-memory btn-calculator w-100" onclick="memoryRecall()">MR</button>
+            </div>
+            <div class="col-3">
+                <button class="btn btn-memory btn-calculator w-100" onclick="memoryAdd()">M+</button>
+            </div>
+
+            <!-- Scientific Functions -->
+            <div class="col-3 scientific-only">
+                <button class="btn btn-function btn-calculator w-100" onclick="appendFunction('sin(')">sin</button>
+            </div>
+            <div class="col-3 scientific-only">
+                <button class="btn btn-function btn-calculator w-100" onclick="appendFunction('cos(')">cos</button>
+            </div>
+            <div class="col-3 scientific-only">
+                <button class="btn btn-function btn-calculator w-100" onclick="appendFunction('tan(')">tan</button>
+            </div>
+            <div class="col-3 scientific-only">
+                <button class="btn btn-function btn-calculator w-100" onclick="appendFunction('log(')">log</button>
+            </div>
+
+            <div class="col-3 scientific-only">
+                <button class="btn btn-function btn-calculator w-100" onclick="appendFunction('sqrt(')">√</button>
+            </div>
+            <div class="col-3 scientific-only">
+                <button class="btn btn-function btn-calculator w-100" onclick="appendFunction('exp(')">exp</button>
+            </div>
+            <div class="col-3 scientific-only">
+                <button class="btn btn-function btn-calculator w-100" onclick="appendToDisplay('π')">π</button>
+            </div>
+            <div class="col-3 scientific-only">
+                <button class="btn btn-function btn-calculator w-100" onclick="appendToDisplay('e')">e</button>
+            </div>
+
+            <div class="col-3 scientific-only">
+                <button class="btn btn-function btn-calculator w-100" onclick="appendFunction('asin(')">asin</button>
+            </div>
+            <div class="col-3 scientific-only">
+                <button class="btn btn-function btn-calculator w-100" onclick="appendFunction('acos(')">acos</button>
+            </div>
+            <div class="col-3 scientific-only">
+                <button class="btn btn-function btn-calculator w-100" onclick="appendFunction('atan(')">atan</button>
+            </div>
+            <div class="col-3 scientific-only">
+                <button class="btn btn-function btn-calculator w-100" onclick="appendFunction('ln(')">ln</button>
+            </div>
+
+            <!-- Basic Operators and Numbers -->
+            <div class="col-3">
+                <button class="btn btn-number btn-calculator w-100" onclick="appendToDisplay('7')">7</button>
+            </div>
+            <div class="col-3">
+                <button class="btn btn-number btn-calculator w-100" onclick="appendToDisplay('8')">8</button>
+            </div>
+            <div class="col-3">
+                <button class="btn btn-number btn-calculator w-100" onclick="appendToDisplay('9')">9</button>
+            </div>
+            <div class="col-3">
+                <button class="btn btn-operator btn-calculator w-100" onclick="appendToDisplay('/')">÷</button>
+            </div>
+
+            <div class="col-3">
+                <button class="btn btn-number btn-calculator w-100" onclick="appendToDisplay('4')">4</button>
+            </div>
+            <div class="col-3">
+                <button class="btn btn-number btn-calculator w-100" onclick="appendToDisplay('5')">5</button>
+            </div>
+            <div class="col-3">
+                <button class="btn btn-number btn-calculator w-100" onclick="appendToDisplay('6')">6</button>
+            </div>
+            <div class="col-3">
+                <button class="btn btn-operator btn-calculator w-100" onclick="appendToDisplay('*')">×</button>
+            </div>
+
+            <div class="col-3">
+                <button class="btn btn-number btn-calculator w-100" onclick="appendToDisplay('1')">1</button>
+            </div>
+            <div class="col-3">
+                <button class="btn btn-number btn-calculator w-100" onclick="appendToDisplay('2')">2</button>
+            </div>
+            <div class="col-3">
+                <button class="btn btn-number btn-calculator w-100" onclick="appendToDisplay('3')">3</button>
+            </div>
+            <div class="col-3">
+                <button class="btn btn-operator btn-calculator w-100" onclick="appendToDisplay('-')">-</button>
+            </div>
+
+            <div class="col-3">
+                <button class="btn btn-number btn-calculator w-100" onclick="appendToDisplay('0')">0</button>
+            </div>
+            <div class="col-3">
+                <button class="btn btn-number btn-calculator w-100" onclick="appendToDisplay('.')">.</button>
+            </div>
+            <div class="col-3">
+                <button class="btn btn-operator btn-calculator w-100" onclick="appendToDisplay('(')">(</button>
+            </div>
+            <div class="col-3">
+                <button class="btn btn-operator btn-calculator w-100" onclick="appendToDisplay(')')">)</button>
+            </div>
+
+            <div class="col-6 scientific-only">
+                <button class="btn btn-function btn-calculator w-100" onclick="appendToDisplay('^')">^</button>
+            </div>
+            <div class="col-3">
+                <button class="btn btn-operator btn-calculator w-100" onclick="appendToDisplay('+')">+</button>
+            </div>
+            <div class="col-3">
+                <button class="btn btn-equal btn-calculator w-100" onclick="calculate()">=</button>
+            </div>
+
+            <!-- Additional Scientific Functions -->
+            <div class="col-3 scientific-only">
+                <button class="btn btn-function btn-calculator w-100" onclick="appendFunction('floor(')">floor</button>
+            </div>
+            <div class="col-3 scientific-only">
+                <button class="btn btn-function btn-calculator w-100" onclick="appendFunction('ceil(')">ceil</button>
+            </div>
+            <div class="col-3 scientific-only">
+                <button class="btn btn-function btn-calculator w-100" onclick="appendFunction('abs(')">abs</button>
+            </div>
+            <div class="col-3 scientific-only">
+                <button class="btn btn-function btn-calculator w-100" onclick="appendFunction('round(')">round</button>
+            </div>
+
+            <div class="col-3 scientific-only">
+                <button class="btn btn-function btn-calculator w-100" onclick="appendToDisplay('%')">%</button>
+            </div>
+            <div class="col-3 scientific-only">
+                <button class="btn btn-function btn-calculator w-100" onclick="appendFunction('factorial(')">!</button>
+            </div>
+            <div class="col-3 scientific-only">
+                <button class="btn btn-function btn-calculator w-100" onclick="appendFunction('sinh(')">sinh</button>
+            </div>
+            <div class="col-3 scientific-only">
+                <button class="btn btn-function btn-calculator w-100" onclick="appendFunction('cosh(')">cosh</button>
+            </div>
+
+            <div class="col-3 scientific-only">
+                <button class="btn btn-function btn-calculator w-100" onclick="appendFunction('tanh(')">tanh</button>
+            </div>
+            <div class="col-3 scientific-only">
+                <button class="btn btn-function btn-calculator w-100" onclick="appendFunction('asinh(')">asinh</button>
+            </div>
+            <div class="col-3 scientific-only">
+                <button class="btn btn-function btn-calculator w-100" onclick="appendFunction('acosh(')">acosh</button>
+            </div>
+            <div class="col-3 scientific-only">
+                <button class="btn btn-function btn-calculator w-100" onclick="appendFunction('atanh(')">atanh</button>
+            </div>
+
+            <div class="col-3 scientific-only">
+                <button class="btn btn-function btn-calculator w-100" onclick="appendFunction('log10(')">log10</button>
+            </div>
+            <div class="col-3 scientific-only">
+                <button class="btn btn-function btn-calculator w-100" onclick="appendFunction('log2(')">log2</button>
+            </div>
+            <div class="col-3 scientific-only">
+                <button class="btn btn-function btn-calculator w-100" onclick="appendToDisplay('τ')">τ</button>
+            </div>
+            <div class="col-3 scientific-only">
+                <button class="btn btn-function btn-calculator w-100" onclick="appendFunction('hypot(')">hypot</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.6/dist/umd/popper.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.min.js"></script>
+    <script>
+        // Core Variables
+        let display = document.getElementById('display');
+        let historyElement = document.getElementById('history');
+        let currentInput = '0';
+        let memory = 0;
+        let calculationHistory = [];
+        let currentMode = 'basic';
+        let parenthesisCount = 0;
+
+        // Update Display Function
+        function updateDisplay() {
+            display.textContent = currentInput || '0';
+            display.scrollLeft = display.scrollWidth;
+        }
+
+        // Append to Display
+        function appendToDisplay(value) {
+            if (currentInput === '0' && value !== '.' && !isNaN(value)) {
+                currentInput = value;
+            } else {
+                currentInput += value;
+            }
+            if (value === '(') parenthesisCount++;
+            if (value === ')') parenthesisCount--;
+            updateDisplay();
+        }
+
+        // Append Function (for scientific funcs)
+        function appendFunction(func) {
+            currentInput += func;
+            updateDisplay();
+        }
+
+        // Clear Display
+        function clearDisplay() {
+            currentInput = '0';
+            parenthesisCount = 0;
+            updateDisplay();
+        }
+
+        // Memory Functions
+        function memoryClear() {
+            memory = 0;
+            alert('Memory Cleared');
+        }
+
+        function memoryRecall() {
+            appendToDisplay(memory.toString());
+        }
+
+        function memoryAdd() {
+            try {
+                memory += eval(currentInput.replace(/×/g, '*').replace(/÷/g, '/').replace(/\^/g, '**').replace(/π/g, Math.PI).replace(/e/g, Math.E).replace(/τ/g, 2*Math.PI));
+            } catch {
+                alert('Invalid expression for memory add');
+            }
+        }
+
+        // Switch Mode
+        function switchMode(mode) {
+            currentMode = mode;
+            const calc = document.getElementById('calculator');
+            calc.classList.remove('basic-mode', 'scientific-mode');
+            calc.classList.add(mode + '-mode');
+            if (mode === 'basic') {
+                document.querySelectorAll('.scientific-only').forEach(el => el.style.display = 'none');
+            } else {
+                document.querySelectorAll('.scientific-only').forEach(el => el.style.display = 'block');
+            }
+            clearDisplay();
+        }
+
+        // Calculate Function with Enhanced Error Handling and Math Functions
+        function calculate() {
+            let expression = currentInput;
+            try {
+                // Replace symbols
+                expression = expression.replace(/×/g, '*')
+                                       .replace(/÷/g, '/')
+                                       .replace(/\^/g, '**')
+                                       .replace(/π/g, Math.PI)
+                                       .replace(/e/g, Math.E)
+                                       .replace(/τ/g, 2*Math.PI)
+                                       .replace(/sin/g, 'Math.sin')
+                                       .replace(/cos/g, 'Math.cos')
+                                       .replace(/tan/g, 'Math.tan')
+                                       .replace(/asin/g, 'Math.asin')
+                                       .replace(/acos/g, 'Math.acos')
+                                       .replace(/atan/g, 'Math.atan')
+                                       .replace(/sinh/g, 'Math.sinh')
+                                       .replace(/cosh/g, 'Math.cosh')
+                                       .replace(/tanh/g, 'Math.tanh')
+                                       .replace(/asinh/g, 'Math.asinh')
+                                       .replace(/acosh/g, 'Math.acosh')
+                                       .replace(/atanh/g, 'Math.atanh')
+                                       .replace(/log/g, 'Math.log10')
+                                       .replace(/ln/g, 'Math.log')
+                                       .replace(/log10/g, 'Math.log10')
+                                       .replace(/log2/g, 'Math.log2')
+                                       .replace(/sqrt/g, 'Math.sqrt')
+                                       .replace(/exp/g, 'Math.exp')
+                                       .replace(/floor/g, 'Math.floor')
+                                       .replace(/ceil/g, 'Math.ceil')
+                                       .replace(/abs/g, 'Math.abs')
+                                       .replace(/round/g, 'Math.round')
+                                       .replace(/hypot/g, 'Math.hypot')
+                                       .replace(/%/g, '/100')
+                                       .replace(/factorial/g, 'factorial');
+
+                // Auto-close parentheses
+                while (parenthesisCount > 0) {
+                    expression += ')';
+                    parenthesisCount--;
+                }
+
+                // Custom factorial function
+                function factorial(n) {
+                    if (n < 0) return NaN;
+                    if (n === 0 || n === 1) return 1;
+                    let result = 1;
+                    for (let i = 2; i <= n; i++) result *= i;
+                    return result;
+                }
+
+                // Evaluate
+                let result = eval(expression);
+
+                if (isNaN(result) || !isFinite(result)) {
+                    throw new Error('Invalid calculation');
+                }
+
+                result = Number(result.toFixed(10));
+
+                // Update history
+                calculationHistory.push(`${currentInput} = ${result}`);
+                if (calculationHistory.length > 5) calculationHistory.shift();
+                historyElement.innerHTML = calculationHistory.map(h => `<div>${h}</div>`).join('');
+
+                currentInput = result.toString();
+                updateDisplay();
+            } catch (error) {
+                currentInput = 'Error';
+                updateDisplay();
+                setTimeout(() => {
+                    currentInput = '0';
+                    updateDisplay();
+                }, 2000);
+            }
+        }
+
+        // Keyboard Support with Extended Keys
+        document.addEventListener('keydown', (event) => {
+            const key = event.key;
+            if (/\d/.test(key)) {
+                appendToDisplay(key);
+            } else if (key === '.') {
+                appendToDisplay('.');
+            } else if (key === '+') {
+                appendToDisplay('+');
+            } else if (key === '-') {
+                appendToDisplay('-');
+            } else if (key === '*') {
+                appendToDisplay('×');
+            } else if (key === '/') {
+                appendToDisplay('÷');
+            } else if (key === '^') {
+                appendToDisplay('^');
+            } else if (key === '%') {
+                appendToDisplay('%');
+            } else if (key === '(' || key === ')') {
+                appendToDisplay(key);
+            } else if (key === 'Enter') {
+                calculate();
+            } else if (key === 'Escape' || key.toLowerCase() === 'c') {
+                clearDisplay();
+            } else if (key.toLowerCase() === 's' && currentMode === 'scientific') {
+                appendFunction('sin(');
+            } else if (key.toLowerCase() === 'o' && currentMode === 'scientific') {
+                appendFunction('cos(');
+            } else if (key.toLowerCase() === 't' && currentMode === 'scientific') {
+                appendFunction('tan(');
+            } // Add more shortcuts as needed
+        });
+
+        // Particle Background for Futuristic Effect
+        const canvas = document.getElementById('particles');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        class Particle {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+                this.size = Math.random() * 2 + 1;
+                this.speedX = Math.random() * 3 - 1.5;
+                this.speedY = Math.random() * 3 - 1.5;
+                this.color = `rgba(0, 255, 255, ${Math.random() * 0.5 + 0.1})`;
+            }
+
+            update() {
+                this.x += this.speedX;
+                this.y += this.speedY;
+                if (this.size > 0.2) this.size -= 0.01;
+            }
+
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        let particles = [];
+        for (let i = 0; i < 100; i++) {
+            particles.push(new Particle());
+        }
+
+        function animateParticles() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            for (let i = 0; i < particles.length; i++) {
+                particles[i].update();
+                particles[i].draw();
+                if (particles[i].size <= 0.2) {
+                    particles.splice(i, 1);
+                    i--;
+                    particles.push(new Particle());
+                }
+            }
+            requestAnimationFrame(animateParticles);
+        }
+
+        animateParticles();
+
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+
+        // Initial Mode Setup
+        switchMode('basic');
+    </script>
+</body>
+</html>
